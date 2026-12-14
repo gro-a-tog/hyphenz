@@ -68,8 +68,8 @@ A slot is as narrow as the largest base allows: three bytes in 57 of the 81 lang
 
 The other ways to store the same automaton that the rivals use, measured in `bench/`:
 
-- hypher keeps each state as a list of the bytes its edges are for and scans it, and it walks the bytes of UTF-8. A list has no gaps, so its tables of small languages are smaller than these by a few hundred bytes, and its large ones are larger: German takes 206,263 bytes there and 156,711 here. A step costs a scan, and a letter of two bytes costs two steps.
-- libhyphen and mapped_hyph keep a state for every prefix of a pattern, with a state to fall back to when no edge matches, as the Aho-Corasick automaton does. A word is then walked once and not once from each letter, but a table is four to five times the size of these, and libhyphen builds it in memory from text before its first word.
+- hypher keeps each state as a list of the bytes its edges are for and scans it, and it walks the bytes of UTF-8. A list has no gaps, so its tables of small languages are smaller than these, by up to three kilobytes, and its large ones are larger: German takes 206,263 bytes there and 156,711 here. A step costs a scan, and a letter of two bytes costs two steps.
+- libhyphen and mapped_hyph keep a state for every prefix of a pattern, with a state to fall back to when no edge matches, as the Aho-Corasick automaton does. A word is then walked once and not once from each letter, but a table of mapped_hyph is four to five and a half times the size of these, and libhyphen builds its own in memory from text before its first word.
 
 ## The levels
 
