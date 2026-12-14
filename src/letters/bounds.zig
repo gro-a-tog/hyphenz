@@ -2,9 +2,9 @@
 //! starts and where it ends: its first character, then the first one after
 //! it, in rising order.
 //!
-//! Made by tools/letters.py from UnicodeData.txt, whose SHA-256 is
+//! Made by tools/unicode.zig from UnicodeData.txt, whose SHA-256 is
 //! 2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c.
-//! Change the script and run it again, never this file.
+//! Change that program and run `zig build unicode` again, never this file.
 
 pub const bounds = [_]u16{
     0x0041, 0x005B,

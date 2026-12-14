@@ -1,9 +1,9 @@
 //! Each character that has a simple lowercase mapping in the Unicode
 //! Character Database, with that mapping, in the order of the characters.
 //!
-//! Made by tools/case.py from UnicodeData.txt, whose SHA-256 is
+//! Made by tools/unicode.zig from UnicodeData.txt, whose SHA-256 is
 //! 2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c.
-//! Change the script and run it again, never this file.
+//! Change that program and run `zig build unicode` again, never this file.
 
 pub const Pair = struct { upper: u21, lower: u21 };
 

@@ -148,6 +148,7 @@ hyphenz loses two measures, and `bench/results/2026-12-13.md` says why. A table 
 | `zig build test` | Runs the tests: every language against the plain implementation in `src/reference.zig`, TeX's known words, the fuzz tests, and this file's example |
 | `zig build test --fuzz` | Fuzzes a search, the compiler and `Table.init` until stopped |
 | `zig build hyphenate -Dlanguages=<tag> -- <tag> <word>...` | Prints each word with its breaks |
+| `zig build unicode -- <UnicodeData.txt>` | Makes `src/compiler/case.zig` and `src/letters/bounds.zig` again from a file of the Unicode Character Database |
 | `bench/run.sh` | Fetches and builds the rivals and prints the benchmark's table |
 
 ## The patterns and their licenses
@@ -244,4 +245,4 @@ The last two columns are the fewest letters TeX leaves before and after a break.
 
 ## Unicode
 
-`src/compiler/case.zig`, which the table compiler reads to map capitals, and `src/letters/bounds.zig`, which says what a letter is, come from `UnicodeData.txt` of Unicode 17.0.0 by the scripts in `tools/`. The second is the one table every program carries, 1,620 bytes.
+`src/compiler/case.zig`, which the table compiler reads to map capitals, and `src/letters/bounds.zig`, which says what a letter is, come from `UnicodeData.txt` of Unicode 17.0.0 by `tools/unicode.zig`. Both are in the repository, so the build of the library reads no Unicode data. `zig build unicode -- UnicodeData.txt` makes them again from the file of a newer Unicode, and each names the SHA-256 of the file it was made from. The second is the one table every program carries, 1,620 bytes.

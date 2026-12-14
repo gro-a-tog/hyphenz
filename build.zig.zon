@@ -9,6 +9,7 @@
         "languages.zig",
         "readme.zig",
         "src",
+        "tools",
         "examples",
         "patterns",
         "docs",

@@ -19,7 +19,7 @@ The rivals are `hypher` and `mapped_hyph` in Rust and libhyphen in C. `bench/` f
 
 - `src/reference.zig` is Liang's algorithm written plainly. The tests break every pattern, every exception and made words of every language with it and with the table, and the two must agree. A change of the table, its compiler or the search that the reference cannot follow is wrong.
 - The patterns under `patterns/` are hyph-utf8's files, unmodified, at the commit `patterns/README.md` names. A change to how a word breaks goes into the code that reads them, never into them.
-- `src/compiler/case.zig` and `src/letters/bounds.zig` come from the Unicode Character Database by the scripts in `tools/`. Change the script and run it again, never the file.
+- `src/compiler/case.zig` and `src/letters/bounds.zig` come from the Unicode Character Database by `tools/unicode.zig`, which `zig build unicode -- UnicodeData.txt` runs. Change that program and run it again, never the file. The owner asked on 2026-12-14 for that program in Zig in place of two Python scripts, and against a copy of uucode's table generator, which is about seven thousand lines for two columns of one file.
 - No input may crash a search, the compiler or `Table.init`. The tests fuzz all three with `std.testing.fuzz`.
 - The format of a table has a version in its fourth byte. Change it when a table that an older library wrote would be read wrongly, and keep `docs/format.md` true.
 

@@ -104,6 +104,32 @@ pub fn build(b: *std.Build) void {
     run_readme.has_side_effects = true;
     test_step.dependOn(&run_readme.step);
     test_step.dependOn(&run_example.step);
+
+    // The program that makes the two tables of Unicode's data, which are
+    // in the repository. It runs when someone asks for it with the file of
+    // a new Unicode, never while the library is built, and the step then
+    // puts what it wrote over the two files.
+    const unicode_module = b.createModule(.{
+        .root_source_file = b.path("tools/unicode.zig"),
+        .target = b.graph.host,
+        .optimize = .safe,
+    });
+    const unicode = b.addExecutable(.{ .name = "hyphenz-unicode", .root_module = unicode_module });
+    const run_unicode = b.addRunArtifact(unicode);
+    run_unicode.addArg("--case");
+    const case = run_unicode.addOutputFileArg("case.zig");
+    run_unicode.addArg("--letters");
+    const letters = run_unicode.addOutputFileArg("bounds.zig");
+    run_unicode.addPassthruArgs();
+    const update = b.addUpdateSourceFiles();
+    update.addCopyFileToSource(case, "src/compiler/case.zig");
+    update.addCopyFileToSource(letters, "src/letters/bounds.zig");
+    b.step("unicode", "Make the tables of Unicode's data again: -- <UnicodeData.txt>").dependOn(&update.step);
+
+    const unicode_tests = b.addTest(.{ .name = "unicode", .root_module = unicode_module, .filters = filters });
+    const run_unicode_tests = b.addRunArtifact(unicode_tests);
+    run_unicode_tests.has_side_effects = true;
+    test_step.dependOn(&run_unicode_tests.step);
 }
 
 /// Returns the lines of `languages.zig` for the tags asked for.
