@@ -1,0 +1,4 @@
+# The processor this machine has, as Zig builds hyphenz and libhyphen for
+# unless told otherwise.
+[build]
+rustflags = ["-C", "target-cpu=native"]

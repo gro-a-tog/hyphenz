@@ -36,9 +36,13 @@ pub fn build(b: *std.Build) void {
 
     // The tables as files, for a program that ships its languages beside
     // itself and reads them with `Table.init`.
+    // A project that depends on hyphenz gets them by name, as
+    // `dependency.namedLazyPath("en-us.hyz")`.
     for (chosen) |language| {
-        const file = b.addInstallFile(addTable(b, compile, language), b.fmt("share/hyphenz/{s}.hyz", .{language.tag}));
-        b.getInstallStep().dependOn(&file.step);
+        const name = b.fmt("{s}.hyz", .{language.tag});
+        const file = addTable(b, compile, language);
+        b.addNamedLazyPath(name, file);
+        b.getInstallStep().dependOn(&b.addInstallFile(file, b.fmt("share/hyphenz/{s}", .{name})).step);
     }
 
     // The tests hold every language, and the text of its patterns for the

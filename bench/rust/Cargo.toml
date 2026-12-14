@@ -1,0 +1,17 @@
+# The Rust hyphenators that hyphenz is measured against. Only the benchmark
+# builds this, and nothing of it ships or links into the library.
+[package]
+name = "rivals"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+hypher = "=0.1.8"
+mapped_hyph = { git = "https://github.com/jfkthame/mapped_hyph", rev = "eff105f6ad7ec9b79816cfc1985a28e5340ad14b" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
