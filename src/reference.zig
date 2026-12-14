@@ -5,8 +5,8 @@
 //! and the patterns are not asked.
 //!
 //! It shares no code with `Table` and none with the compiler but the table
-//! of capitals, and it is slow: it allocates, and it looks up every part of
-//! every word.
+//! of capitals and the test for a letter, and it is slow: it allocates, and
+//! it looks up every part of every word.
 //!
 //! Modelled on `std.hash_map`, whose `String` maps hold the two
 //! dictionaries, and on `std.zig.Ast.parse` for how it takes its source.
@@ -16,6 +16,7 @@ const Allocator = std.mem.Allocator;
 
 const case = @import("compiler/case.zig");
 const compiler = @import("compiler.zig");
+const isLetter = @import("letters.zig").isLetter;
 const Table = @import("Table.zig");
 
 const Reference = @This();
@@ -158,13 +159,17 @@ fn breaksOf(reference: *const Reference, arena: Allocator, letters: []const u32)
     return may_break;
 }
 
-/// Returns the letter of the language that a character is, or null.
+/// A letter that no pattern has. It is no character, so no pattern can
+/// hold it.
+const stranger: u32 = std.math.maxInt(u32);
+
+/// Returns the letter of the language that a character is, `stranger` for a
+/// letter of another alphabet, or null for what is no letter.
 fn letterOf(reference: *const Reference, character: u21) ?u32 {
-    if (character == '.') return null;
     if (reference.alphabet.contains(character)) return character;
     const small: u32 = if (reference.has_dotless_i and character == 'I') 'ı' else lower(character);
     if (small != character and reference.alphabet.contains(small)) return small;
-    return null;
+    return if (isLetter(character)) stranger else null;
 }
 
 fn lower(character: u21) u21 {

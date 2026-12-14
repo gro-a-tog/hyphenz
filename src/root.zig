@@ -145,4 +145,5 @@ fn withoutRegion(wanted: []const u8) ?[2][]const u8 {
 
 test {
     _ = @import("tests.zig");
+    _ = @import("letters.zig");
 }

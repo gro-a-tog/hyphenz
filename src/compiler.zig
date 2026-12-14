@@ -15,6 +15,7 @@ const assert = std.lang.assert;
 const Table = @import("Table.zig");
 const Class = Table.Class;
 const case = @import("compiler/case.zig");
+const isLetter = @import("letters.zig").isLetter;
 
 pub const Source = struct {
     /// A pattern on each line, as in a `.pat.txt` file of hyph-utf8: letters
@@ -216,12 +217,20 @@ fn toLower(character: Letter) Letter {
     return case.pairs[index].lower;
 }
 
-/// The letters of the language in the order of their characters. The class
-/// of a letter is its place here and one more, since zero is no letter.
+/// The letters of the language in the order of their characters, each with
+/// its class. The classes start at `first_class`, since zero is no letter
+/// and `Table.other` a letter of another alphabet.
 const Alphabet = struct {
     letters: []const Letter,
     /// How often each letter stands in the patterns.
     counts: []const u32,
+    /// The class of each letter. The letter the patterns use most has the
+    /// lowest: the states of the automaton then have their edges near their
+    /// bases, and fit into each other's gaps where an alphabet in the order
+    /// of its characters leaves stripes that nothing fills.
+    classes: []const Class,
+
+    const first_class = Table.other + 1;
 
     fn init(arena: Allocator, words: []const Word) Error!Alphabet {
         var counts: std.hash_map.Auto(Letter, u32) = .empty;
@@ -241,8 +250,19 @@ const Alphabet = struct {
         for (sorted_counts, letters) |*count, letter| count.* = counts.get(letter).?;
         // One class more for the end of a word, and all ones in a slot is
         // no class.
-        if (letters.len + 2 > std.math.maxInt(Class)) return error.TableTooLarge;
-        return .{ .letters = letters, .counts = sorted_counts };
+        if (letters.len + first_class + 1 > std.math.maxInt(Class)) return error.TableTooLarge;
+
+        const by_count = try arena.alloc(u32, letters.len);
+        for (by_count, 0..) |*index, at| index.* = @intCast(at);
+        std.mem.sort(u32, by_count, sorted_counts, struct {
+            fn lessThan(all: []const u32, a: u32, b: u32) bool {
+                if (all[a] != all[b]) return all[a] > all[b];
+                return a < b;
+            }
+        }.lessThan);
+        const classes = try arena.alloc(Class, letters.len);
+        for (by_count, first_class..) |index, class| classes[index] = @intCast(class);
+        return .{ .letters = letters, .counts = sorted_counts, .classes = classes };
     }
 
     fn classOf(alphabet: *const Alphabet, letter: Letter) ?Class {
@@ -252,11 +272,11 @@ const Alphabet = struct {
                 return std.math.order(wanted, have);
             }
         }.order) orelse return null;
-        return @intCast(index + 1);
+        return alphabet.classes[index];
     }
 
     fn edge(alphabet: *const Alphabet) Class {
-        return @intCast(alphabet.letters.len + 1);
+        return @intCast(alphabet.letters.len + first_class);
     }
 };
 
@@ -427,6 +447,12 @@ const Packing = struct {
         // over the full part slot by slot would take the square of its
         // length.
         var next_free: std.ArrayList(u32) = .empty;
+        // The root goes last and gets the highest base. A lookup from a
+        // base may read a whole alphabet past it, the root has an edge for
+        // nearly every class, and so the array ends where the root does,
+        // with no slots after it that only a failed lookup would read.
+        std.mem.swap(u32, &order[std.mem.findScalar(u32, order, automaton.root).?], &order[order.len - 1]);
+        var base_max: usize = 0;
         for (order) |state_index| {
             const state = &states[state_index];
             if (state.edges.len == 0) continue;
@@ -434,7 +460,7 @@ const Packing = struct {
             const lowest: usize = if (needs_holder) 0 else state.edges[0].class;
             // The state's lowest slot must be free, so only the free slots
             // are tried for it.
-            var slot: usize = lowest;
+            var slot: usize = if (state_index == automaton.root) base_max + lowest else lowest;
             const base = search: while (true) : (slot += 1) {
                 slot = nextFree(next_free.items, slot);
                 // A lookup from a base may read a whole alphabet past it.
@@ -454,14 +480,15 @@ const Packing = struct {
                 break base;
             };
             is_base.items[base] = true;
+            base_max = @max(base_max, base);
             if (needs_holder) take(used.items, next_free.items, base);
             for (state.edges) |edge| take(used.items, next_free.items, base + edge.class);
             bases[state_index] = @intCast(base);
         }
 
-        // `used` reaches a whole alphabet past the highest base, which is
-        // how far a lookup from there may read.
-        const slots = try arena.alloc(Slot, used.items.len);
+        // A whole alphabet past the highest base, which is how far a lookup
+        // from there may read.
+        const slots = try arena.alloc(Slot, if (used.items.len == 0) 0 else base_max + class_max + 1);
         @memset(slots, .empty);
         var payload_max: u32 = 0;
         var holder_max: u32 = 0;
@@ -536,15 +563,16 @@ const Mapping = struct {
     const Interval = struct { first: u32, len: u16, offset: u16, weight: u64 };
     const Entry = struct { character: Letter, class: Class, weight: u32 };
 
-    /// Two characters this near go into one interval, whose classes for the
-    /// characters between them are zero. An interval costs eight bytes and
-    /// a comparison for each character that comes before it.
+    /// Two characters this near go into one interval, which also holds the
+    /// characters between them, each as no letter or as a letter of another
+    /// alphabet. An interval costs eight bytes and a comparison for each
+    /// character that comes before it.
     const gap_max = 16;
 
     fn init(arena: Allocator, alphabet: *const Alphabet, has_dotless_i: bool) Error!Mapping {
         var entries: std.ArrayList(Entry) = .empty;
-        for (alphabet.letters, alphabet.counts, 1..) |letter, count, class| {
-            try entries.append(arena, .{ .character = letter, .class = @intCast(class), .weight = count });
+        for (alphabet.letters, alphabet.counts, alphabet.classes) |letter, count, class| {
+            try entries.append(arena, .{ .character = letter, .class = class, .weight = count });
         }
         for (case.pairs) |pair| {
             // A letter of the language is itself, whatever Unicode maps it
@@ -568,7 +596,9 @@ const Mapping = struct {
                 entry.character - last.?.first < std.math.maxInt(u16))
             {
                 const interval = last.?;
-                try classes.appendNTimes(arena, 0, entry.character - (interval.first + interval.len));
+                for (interval.first + interval.len..entry.character) |between| {
+                    try classes.append(arena, if (isLetter(@intCast(between))) Table.other else 0);
+                }
                 interval.len = @intCast(entry.character - interval.first + 1);
                 interval.weight += entry.weight;
             } else {

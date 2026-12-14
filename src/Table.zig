@@ -13,6 +13,8 @@
 const std = @import("std");
 const assert = std.lang.assert;
 
+const isLetter = @import("letters.zig").isLetter;
+
 const Table = @This();
 
 /// Each slot of the automaton, `slot_width` bytes wide and little-endian,
@@ -43,8 +45,13 @@ min_after: u8,
 max_pattern: u8,
 
 /// A letter of the language's alphabet. Zero is every character that is no
-/// letter of it.
+/// letter at all, and `other` every letter of another alphabet.
 pub const Class = u16;
+
+/// The class of a letter that the language's patterns do not have. It
+/// stays a part of its word, and no pattern matches it, since no slot of a
+/// table is for it.
+pub const other: Class = 1;
 
 pub const SlotWidth = enum(u8) { two = 2, three = 3, four = 4 };
 
@@ -158,11 +165,10 @@ fn parse(bytes: []const u8) InitError!Table {
 fn validate(table: *const Table) InitError!void {
     if (table.max_pattern == 0 or table.max_pattern > max_pattern_max) return error.InvalidTable;
 
-    // No class is zero, which ends a word, or all ones, which marks a slot
-    // that belongs to no letter.
+    // No class is all ones, which marks a slot that belongs to no letter.
     const class_mask = table.classMask();
     var class_max: u32 = table.edge;
-    if (table.edge == 0) return error.InvalidTable;
+    if (table.edge <= other) return error.InvalidTable;
     for (0..table.classCount()) |index| class_max = @max(class_max, table.classAt(index));
     if (class_max >= class_mask) return error.InvalidTable;
 
@@ -179,7 +185,9 @@ fn validate(table: *const Table) InitError!void {
             for (0..count) |index| {
                 const slot = table.slotAt(@backingInt(width), index);
                 const class = slot & class_mask;
-                if (class == 0) return error.InvalidTable;
+                // A word ends at zero, and no pattern has a letter of
+                // another alphabet.
+                if (class == 0 or class == other) return error.InvalidTable;
                 if (class == class_mask) continue;
                 const rest = slot >> table.class_bits;
                 const payload = rest >> 2;
@@ -232,9 +240,11 @@ pub const Options = struct {
 /// Returns an iterator over the places where `word` may break, each the
 /// byte offset of the letter a break stands before, in rising order.
 ///
-/// A capital breaks as its small letter does. A character that is no letter
-/// of the language, such as a digit, ends a run of letters, and each run
-/// breaks as a word of its own. Bytes that are no UTF-8 are no letters.
+/// A capital breaks as its small letter does. A character that is no
+/// letter, such as a digit, ends a run of letters, and each run breaks as a
+/// word of its own. A letter that the language's patterns do not have stays
+/// in its run, as it does for TeX, and no pattern matches it. Bytes that
+/// are no UTF-8 are no letters.
 pub fn hyphenate(table: *const Table, word: []const u8, options: Options) Iterator {
     return .{
         .table = table,
@@ -327,19 +337,29 @@ pub const Iterator = struct {
             index += decoded.len;
         }
 
+        // Where the run of letters ends, when this window starts it.
+        var run_end = index;
         if (run_len == 0 and count == letters_max) {
             var more: usize = 0;
-            var ahead = index;
-            while (ahead < word.len) {
-                const decoded = table.decode(word[ahead..]);
+            while (run_end < word.len) {
+                const decoded = table.decode(word[run_end..]);
                 if (decoded.class == 0) break;
                 more += 1;
-                ahead += decoded.len;
+                run_end += decoded.len;
             }
             if (more != 0) run_len = count + more;
         }
         const letters = if (run_len != 0) run_len else count;
         const is_last = first + count == letters;
+
+        // Most words of a text are too short to break anywhere, and they
+        // are not searched. Only the first window of a run comes here, since
+        // every window of a run has the same answer.
+        if (letters < it.min_letters or letters < @as(usize, it.min_before) + it.min_after) {
+            it.pending = 0;
+            it.index = run_end;
+            return true;
+        }
 
         classes[0] = if (first == 0) table.edge else 0;
         classes[count + 1] = if (is_last) table.edge else 0;
@@ -363,7 +383,7 @@ pub const Iterator = struct {
         const reach = table.max_pattern;
         const low = @max(it.min_before, if (first == 0) 1 else first + reach);
         const high_of_window = if (is_last) letters - 1 else first + count - reach;
-        if (letters < it.min_letters or letters < it.min_after or low > high_of_window or low > letters - it.min_after) {
+        if (low > high_of_window or low > letters - it.min_after) {
             breaks = 0;
         } else {
             const high = @min(high_of_window, letters - it.min_after);
@@ -403,23 +423,28 @@ fn match(
     len: usize,
     levels: *[levels_len]u8,
 ) void {
+    // Copies, so that a store to `levels`, which may be any byte for all
+    // the compiler knows, makes it load no field of the table again.
+    const slots = table.slots;
+    const ops = table.ops;
+    const root: usize = table.root;
     const class_mask = table.classMask();
     const class_bits = table.class_bits;
     for (0..len) |start| {
-        var base: usize = table.root;
+        var base = root;
         var index = start;
         while (true) {
             const class = classes[index];
-            const slot = table.slotAt(width, base + class);
+            const slot = slotIn(slots, width, base + class);
             if (slot & class_mask != class) break;
             const rest = slot >> class_bits;
             if (rest & flag_leaf != 0) {
-                table.apply(rest >> 2, levels[start..]);
+                apply(ops, rest >> 2, levels[start..]);
                 break;
             }
             base = rest >> 2;
             if (rest & flag_op != 0) {
-                table.apply(table.slotAt(width, base) >> class_bits, levels[start..]);
+                apply(ops, slotIn(slots, width, base) >> class_bits, levels[start..]);
             }
             index += 1;
         }
@@ -428,15 +453,15 @@ fn match(
 
 /// Raises the levels after the start of a match to those of the record at
 /// `offset` and of the records chained to it.
-inline fn apply(table: *const Table, offset: u32, levels: []u8) void {
+inline fn apply(ops: []const u8, offset: u32, levels: []u8) void {
     var at: usize = 0;
     var index: usize = offset;
     while (true) {
-        const head = table.ops[index];
+        const head = ops[index];
         const count: usize = (head & op_count_mask) + 1;
         at += head >> op_skip_shift;
         const mask: Levels = level_masks[count];
-        const wanted = @as(Levels, table.ops[index + 1 ..][0..8].*) & mask;
+        const wanted = @as(Levels, ops[index + 1 ..][0..8].*) & mask;
         const have: Levels = levels[at..][0..8].*;
         levels[at..][0..8].* = @max(have, wanted);
         if (head & op_more == 0) return;
@@ -450,7 +475,11 @@ inline fn classMask(table: *const Table) u32 {
 }
 
 inline fn slotAt(table: *const Table, comptime width: comptime_int, index: usize) u32 {
-    const bytes = table.slots[index * width ..];
+    return slotIn(table.slots, width, index);
+}
+
+inline fn slotIn(slots: []const u8, comptime width: comptime_int, index: usize) u32 {
+    const bytes = slots[index * width ..];
     return switch (width) {
         2 => std.mem.readInt(u16, bytes[0..2], .little),
         3 => std.mem.readInt(u32, bytes[0..4], .little) & 0xff_ffff,
@@ -486,8 +515,8 @@ inline fn intervalAt(table: *const Table, at: usize) Interval {
     };
 }
 
-/// Returns the class of a character, which is zero when it is no letter of
-/// the language.
+/// Returns the class of a character: zero when it is no letter, and
+/// `other` when it is a letter that the language's patterns do not have.
 pub fn classOf(table: *const Table, character: u21) Class {
     return table.classOfScalar(character);
 }
@@ -499,7 +528,14 @@ inline fn classOfScalar(table: *const Table, character: u32) Class {
         const index = character -% interval.first;
         if (index < interval.len) return table.classAt(interval.offset + index);
     }
-    return 0;
+    return classOfStranger(character);
+}
+
+/// The class of a character that no interval of the table covers. Kept out
+/// of line, since a word of the language never comes here.
+noinline fn classOfStranger(character: u32) Class {
+    @branchHint(.cold);
+    return if (isLetter(@intCast(character))) other else 0;
 }
 
 const Decoded = struct { class: Class, len: usize };

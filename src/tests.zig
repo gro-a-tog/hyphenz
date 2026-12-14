@@ -131,6 +131,28 @@ test "the fewest letters before and after a break are the language's own or the 
     // CSS's hyphenate-limit-chars gives the fewest letters of a word too.
     try expectHyphenation(english, "ex-am-ple", .{ .min_letters = 7 });
     try expectHyphenation(english, "example", .{ .min_letters = 8 });
+
+    // A run longer than one window is one word for these limits too: no
+    // later window of it is taken for a word of its own.
+    const long = "hyphenation" ++ "hyphenation" ++ "hyphenation" ++ "hyphenation" ++ "hyphenation" ++
+        "hyphenation" ++ "hyphenation" ++ "hyphenation" ++ "hyphenation";
+    for ([_]Table.Options{
+        .{ .min_before = 60, .min_after = 60 },
+        .{ .min_before = 200 },
+        .{ .min_letters = 100 },
+    }) |options| {
+        var breaks = english.hyphenate(long ++ " " ++ long, options);
+        try testing.expectEqual(null, breaks.next());
+    }
+    // Ninety-nine letters with forty-nine on each side leave two places.
+    var breaks = english.hyphenate(long, .{ .min_before = 49, .min_after = 49 });
+    var count: usize = 0;
+    while (breaks.next()) |offset| : (count += 1) try testing.expect(offset == 49 or offset == 50);
+    var all = english.hyphenate(long, .{});
+    var wanted: usize = 0;
+    while (all.next()) |offset| wanted += @intFromBool(offset == 49 or offset == 50);
+    try testing.expect(wanted != 0);
+    try testing.expectEqual(wanted, count);
 }
 
 test "what is no letter of the language ends a word" {
@@ -156,6 +178,31 @@ test "what is no letter of the language ends a word" {
     try testing.expectEqual(0, english.classOf('\''));
     try expectHyphenation(french, "au-jour-d'hui", .{});
     try expectHyphenation(french, "au-jour-d\u{2019}hui", .{});
+}
+
+test "a letter of another alphabet stays in its word and matches no pattern" {
+    const english = hyphenz.table(.en_us);
+    try testing.expectEqual(Table.other, english.classOf('è'));
+    try testing.expectEqual(Table.other, english.classOf('я'));
+    try testing.expectEqual(0, english.classOf('7'));
+    try testing.expectEqual(0, english.classOf(0xad));
+    // TeX breaks these so, and so do libhyphen and mapped_hyph. Were `è` the
+    // end of a word, "megal" would break as a word of its own.
+    try expectHyphenation(english, "am-père", .{});
+    try expectHyphenation(english, "megalè", .{});
+    try expectHyphenation(english, "me-gal7è", .{});
+    // It counts as a letter before and after a break.
+    try expectHyphenation(english, "naïve", .{});
+    try expectHyphenation(english, "en-cy-clopæ-dia", .{});
+
+    // Turkish has no x, and a capital of another alphabet is a letter too.
+    const turkish = hyphenz.table(.tr);
+    try testing.expectEqual(Table.other, turkish.classOf('x'));
+    try testing.expectEqual(Table.other, turkish.classOf('X'));
+    try expectHyphenation(turkish, "ta-xi", .{});
+    const german = hyphenz.table(.de_1996);
+    try expectHyphenation(german, "Łó-dź", .{});
+    try expectHyphenation(german, "croû-ton", .{});
 }
 
 test "bytes that are no UTF-8 are no letters" {
@@ -377,7 +424,8 @@ const WordList = struct {
                 }
             } else try made.appendSlice(list.arena, piece);
             if (random.uintLessThan(u8, 24) == 0) {
-                const between = [_][]const u8{ "-", "7", "\u{ad}", "'", " ", "\u{2019}", "😀", "." };
+                // What is no letter, and letters that few alphabets have.
+                const between = [_][]const u8{ "-", "7", "\u{ad}", "'", " ", "\u{2019}", "😀", ".", "è", "я", "q", "Ω", "\u{301}", "中" };
                 try made.appendSlice(list.arena, between[random.uintLessThan(usize, between.len)]);
             }
         }
