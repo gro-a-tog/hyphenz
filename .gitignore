@@ -1,0 +1,7 @@
+.zig-cache/
+zig-out/
+zig-pkg/
+.verify/
+target/
+/bench/corpus/
+/bench/rivals/

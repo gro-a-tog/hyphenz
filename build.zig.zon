@@ -1,0 +1,14 @@
+.{
+    .name = .hyphenz,
+    .version = "0.1.0",
+    .fingerprint = 0xbea69164e791ab7, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.18.0-dev.1823+397917c62",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "languages.zig",
+        "src",
+        "patterns",
+        "README.md",
+    },
+}
