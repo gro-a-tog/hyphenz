@@ -3,7 +3,7 @@
 //!
 //!     const table = hyphenz.table(.en_us);
 //!     var breaks = table.hyphenate("hyphenation", .{});
-//!     while (breaks.next()) |offset| { ... } // 2, 6, 7: hy-phen-a-tion
+//!     while (breaks.next()) |offset| { ... } // 2, 6: hy-phen-ation
 //!
 //! A program names the languages it embeds when it builds, and `Language`
 //! has those and no other, so a language that is not there fails to
