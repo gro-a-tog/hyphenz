@@ -37,7 +37,7 @@ Comments follow std's. A doc comment states the contract in one to three lines: 
 
 ## Licenses
 
-The owner has not chosen a license for the library. Each pattern file carries its own, and `languages.zig` names it. A program ships the patterns of the languages it embeds, so it follows their licenses, and the README's table says which those are.
+The library is MIT, in `LICENSE`. Each pattern file carries its own license, and `languages.zig` names it. A program ships the patterns of the languages it embeds, so it follows their licenses, and the README's table says which those are.
 
 ## Proof
 
