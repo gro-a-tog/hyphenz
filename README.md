@@ -1,8 +1,64 @@
 # hyphenz
 
-hyphenz finds the places where a word may break at the end of a line. It is Liang's algorithm with the patterns of TeX, 81 languages of them, in Zig, with no dependency.
+A Zig hyphenation library. It finds the places where a word may break at
+the end of a line, using Liang's algorithm and TeX's hyph-utf8 patterns
+for 81 languages.
 
-The build compiles the patterns of the languages a program names into constant tables, so a running program does nothing before its first word. A search allocates nothing, reads the word where it lies, and hands back byte offsets one by one.
+The build compiles the patterns of the languages you choose into constant
+tables, so a program does no setup before its first word. A search
+allocates no memory, reads the word in place, and returns the breaks as
+byte offsets, one at a time. hyphenz has no dependencies.
+
+hyphenz requires Zig master. `build.zig.zon` names the oldest compiler
+that builds it.
+
+## Features
+
+- **81 languages.** Every language that has patterns in TeX's hyph-utf8
+  collection. The pattern files are unmodified, and 20 languages also
+  have TeX's lists of exceptions.
+- **Compiled at build time.** You name the languages in your build. Each
+  one becomes a field of the enum `hyphenz.Language`, and naming a
+  language you left out is a compile error.
+- **Small tables.** Each language compiles to one automaton in one array.
+  English takes 25,954 bytes and German 156,711.
+- **Safe on any input.** A search never fails. Invalid UTF-8 and words of
+  any length are fine.
+- **Tables from files.** A program can also ship tables as files and load
+  them at run time. `Table.init` validates every byte, so a damaged file
+  cannot make a search read out of bounds.
+- **Language tags.** `hyphenz.lookup` finds a language from a BCP 47 tag
+  such as `de-CH`, the way a browser does.
+- **CSS limits.** Options set the minimum number of letters before and
+  after a break, and the minimum word length. They are the three values of
+  CSS's `hyphenate-limit-chars`.
+
+## Install
+
+```sh
+zig fetch --save git+https://github.com/gro-a-tog/hyphenz#<commit>
+```
+
+```zig
+// build.zig
+const hyphenz = b.dependency("hyphenz", .{
+    .target = target,
+    .optimize = optimize,
+    .languages = @as([]const []const u8, &.{ "en-us", "de-1996" }),
+});
+exe.root_module.addImport("hyphenz", hyphenz.module("hyphenz"));
+```
+
+The `languages` option lists the languages to embed, by their tags in the
+[table of languages](#languages), or `all` for every one. A build that
+names none embeds none.
+
+`hyphenz.Language` then has one field for each language you named: its
+tag with `_` for `-`, such as `.en_us` and `.de_1996`. To remove a
+language from every build of the library, delete its line in
+`languages.zig`.
+
+## Usage
 
 ```zig
 const std = @import("std");
@@ -56,108 +112,173 @@ test "a table read at run time" {
 }
 ```
 
-## In a build
+`hyphenz.table` returns the table of an embedded language, and
+`Table.hyphenate` returns an iterator over a word's breaks. Each call to
+`next` returns the byte offset of the letter that follows a break, in
+increasing order, and null at the end.
 
-Fetch the package, and name the languages to embed where the build asks for it. A build that names none embeds none.
+This example is `examples/readme.zig`. `zig build test` runs it and checks
+that this README shows it unchanged.
+
+## Loading tables at run time
+
+A program that ships its languages as files gets them from the same
+dependency. This installs the English table beside the program:
 
 ```zig
-const hyphenz = b.dependency("hyphenz", .{
-    .target = target,
-    .optimize = optimize,
-    .languages = @as([]const []const u8, &.{ "en-us", "de-1996" }),
-});
-exe.root_module.addImport("hyphenz", hyphenz.module("hyphenz"));
+// build.zig
+const en_us = hyphenz.namedLazyPath("en-us.hyz");
+b.getInstallStep().dependOn(&b.addInstallFile(en_us, "share/hyphenz/en-us.hyz").step);
 ```
 
-`hyphenz.Language` is then an enum of those languages, `hyphenz.table(.en_us)` is the table of one, and a language the build left out fails to compile. `hyphenz.lookup` finds a language from a tag at run time and returns null for one the program does not embed.
+Only the languages in the `languages` option have such a file. In this
+repository, `zig build -Dlanguages=en-us` installs the same file as
+`zig-out/share/hyphenz/en-us.hyz`.
 
-A program that ships its languages as files beside itself takes them from the same dependency, as `hyphenz.namedLazyPath("en-us.hyz")`, or from `zig build -Dlanguages=en-us`, which installs `share/hyphenz/en-us.hyz`. It reads one with `Table.init`, which checks every byte once, so that no table from a file can make a search read out of bounds. `Table.initUnchecked` skips the check for bytes the program trusts.
+The program loads the bytes with `Table.init`, which checks every byte
+once. After that check, no table can make a search read out of bounds.
+`Table.initUnchecked` checks only the header, for bytes the program
+trusts. [docs/format.md](docs/format.md) describes the table format.
 
-The tags are those of `languages.zig`, and `-Dlanguages=all` takes every one. To leave a language out of the library for good, delete its line there.
+`zig build` also installs `hyphenz-compile`, the program that turns a
+pattern file into a table. A project with patterns of its own can run it:
 
-## What a word is
+```sh
+hyphenz-compile [--exceptions <file>] [--dotless-i] --min-before <n> --min-after <n> <patterns> <table>
+```
 
-`Table.hyphenate` takes UTF-8 and returns an iterator. Each `next` gives the byte offset of a letter that a break may stand before, in rising order.
-
-- **A run of letters is a word.** A character that is no letter ends it: a digit, a bracket, a comma, a space. Each run breaks as a word of its own, and the fewest letters before and after a break count within it. So a caller passes what stands between two spaces as it is, such as `(hyphenation),`, and strips nothing. TeX reads a word the same way.
-- **A capital breaks as its small letter.** The table maps capitals itself, by Unicode's simple lowercase mapping, and the word is never copied. In Turkish, `I` is the capital of `ı`.
-- **A letter the language does not have stays in its word.** The `è` of "ampère" is no letter of English. No pattern matches it, it counts as a letter, and the word breaks as `am-père`, as it does for TeX, libhyphen and mapped_hyph.
-- **A hyphen ends a run** in most languages, so each part of `well-known` breaks by itself, and the place after the hyphen is the line breaker's to offer. The patterns of Afrikaans, Belarusian, Kazakh, Portuguese, Russian, Turkmen and Ukrainian hold `-` as a letter and say themselves where such a word breaks, which may be next to the hyphen. A caller that draws a hyphen at a break draws none where a hyphen already stands.
-- **An apostrophe**, `'` or `’`, is a letter where the patterns hold one: in French, Italian, Greek, Afrikaans, Albanian, Belarusian, Friulian, Occitan, Piedmontese and Ukrainian, where `l'apostrophe` is one word. Elsewhere it ends a run, and `hyphenation's` breaks as `hyphenation`.
-- **A soft hyphen** ends a run like any character that is no letter. CSS lets a word with a soft hyphen break only there, so a caller that follows CSS does not ask about such a word.
-- **Bytes that are no UTF-8** are no letters. No input makes a search fail, and a word may be of any length.
-- **The patterns are in Unicode's composed form.** A letter that comes as a base letter and a combining mark is a letter and a letter the language does not have.
-
-`Table.Options` sets the fewest letters before and after a break, which default to the language's own, TeX's `\lefthyphenmin` and `\righthyphenmin`, and the fewest letters of a word that breaks at all. They are the three numbers of CSS's `hyphenate-limit-chars`.
-
-## A language from a tag
-
-`hyphenz.lookup` takes a tag as HTML's `lang` gives it and finds a language as a browser does: the tag as it is, in any case and with `_` for `-`, then the same without its last part, until one names a language. Where TeX has several sets of patterns for a language, the plain tag means the current one: `en` is `en-us`, `de` and `de-CH` are `de-1996`, `el` is `el-monoton`, `no` is `nb`, `sr` is `sr-cyrl`. `src/root.zig` has the whole list.
-
-## The table, and why it is fast
-
-A table holds the patterns and the exceptions of a language as one automaton whose states share their common tails, packed into one array so that a step is one load and one comparison. `docs/format.md` describes the bytes.
-
-- A letter becomes a small number once, and the automaton walks those numbers. hypher walks the bytes of UTF-8 and scans each state's list of edges.
-- The levels a pattern gives are added eight at a time with one vector operation.
-- An exception is a pattern of the whole word that outranks every other, so it costs no lookup of its own.
-- Capitals are in the table, so no word is copied to change its case.
-- A word too short to break is not searched.
-
-## Beside the rivals
-
-`bench/run.sh` runs hyphenz, hypher, mapped_hyph and libhyphen over the same words: running text of four Wikipedia articles and 100,000 words of a dictionary, in English, German and Russian. `bench/results/2026-12-13.md` has what it printed, with the commands, the versions and the words. The machine is a Ryzen 9 3950X that ran other builds meanwhile, with a load of 13 before and 5 after.
-
-Time for a word in nanoseconds: the median of 9 runs, the range, and how many times hyphenz's median it is.
-
-| words | hyphenz | hypher 0.1.8 | mapped_hyph 0.4.3 | libhyphen 2.8.9 |
-|---|---|---|---|---|
-| en-us, running text, 53,665 | 96 (94–112) | 343 (339–421), 3.59× | 174 (173–204), 1.82× | 426 (418–481), 4.46× |
-| en-us, dictionary, 100,000 | 187 (186–230) | 544 (538–650), 2.91× | 346 (340–368), 1.85× | 554 (551–592), 2.96× |
-| de-1996, running text, 85,149 | 150 (149–180) | 533 (529–608), 3.54× | 264 (262–265), 1.76× | 613 (591–631), 4.07× |
-| de-1996, dictionary, 100,000 | 260 (259–262) | 826 (822–828), 3.17× | 434 (429–474), 1.67× | 813 (766–856), 3.12× |
-| ru, running text, 64,713 | 133 (132–164) | 635 (634–685), 4.78× | 333 (331–346), 2.50× | 604 (597–645), 4.54× |
-| ru, dictionary, 100,000 | 200 (199–201) | 929 (918–987), 4.64× | 476 (467–491), 2.38× | 730 (722–738), 3.65× |
-
-Instructions for a word.
-
-| words | hyphenz | hypher 0.1.8 | mapped_hyph 0.4.3 | libhyphen 2.8.9 |
-|---|---|---|---|---|
-| en-us, running text, 53,665 | 793 (793–793) | 3,461 (3,461–3,461), 4.37× | 1,656 (1,656–1,656), 2.09× | 3,591 (3,591–3,592), 4.53× |
-| en-us, dictionary, 100,000 | 1,512 (1,512–1,512) | 5,801 (5,801–5,801), 3.84× | 3,536 (3,536–3,536), 2.34× | 4,574 (4,573–4,574), 3.02× |
-| de-1996, running text, 85,149 | 1,099 (1,099–1,099) | 4,988 (4,988–4,988), 4.54× | 2,304 (2,304–2,304), 2.10× | 3,986 (3,985–3,987), 3.63× |
-| de-1996, dictionary, 100,000 | 1,994 (1,994–1,994) | 8,559 (8,559–8,559), 4.29× | 4,261 (4,261–4,261), 2.14× | 5,137 (5,135–5,138), 2.58× |
-| ru, running text, 64,713 | 1,152 (1,152–1,152) | 6,480 (6,480–6,480), 5.62× | 3,486 (3,486–3,486), 3.03× | 4,489 (4,489–4,489), 3.90× |
-| ru, dictionary, 100,000 | 1,886 (1,886–1,886) | 10,797 (10,797–10,797), 5.72× | 5,659 (5,659–5,659), 3.00× | 6,002 (6,002–6,003), 3.18× |
-
-Bytes a language takes.
-
-| language | hyphenz | hypher | mapped_hyph | libhyphen, file | libhyphen, in memory |
-|---|---|---|---|---|---|
-| en-us | 25,954 | 26,947, 1.04× | 99,352, 3.83× | 44,086, 1.70× | 1,058,336, 40.78× |
-| de-1996 | 156,711 | 206,263, 1.32× | 630,428, 4.02× | 395,630, 2.52× | 5,317,584, 33.93× |
-| ru | 26,812 | 33,344, 1.24× | 147,728, 5.51× | 90,986, 3.39× | 1,285,520, 47.95× |
-
-hyphenz loses two measures, and `bench/results/2026-12-13.md` says why. A table read from a file is checked by `Table.init` before its first word, which took 15 to 269 microseconds, where mapped_hyph reads its headers and no more. And of the 48 languages hypher has, 24 are smaller there, by 4 to 2,911 bytes, all but two of them tables under 5,000 bytes. All 48 together take 14 percent fewer bytes here.
-
-## Steps
+## Build and test
 
 | Command | What it does |
 |---|---|
-| `zig build -Dlanguages=<tag>` | Installs `hyphenz-compile` and the table of each language named, as `share/hyphenz/<tag>.hyz` |
-| `zig build test` | Runs the tests: every language against the plain implementation in `src/reference.zig`, TeX's known words, the fuzz tests, and this file's example |
-| `zig build test --fuzz` | Fuzzes a search, the compiler and `Table.init` until stopped |
-| `zig build hyphenate -Dlanguages=<tag> -- <tag> <word>...` | Prints each word with its breaks |
-| `zig build unicode -- <UnicodeData.txt>` | Makes `src/compiler/case.zig` and `src/letters/bounds.zig` again from a file of the Unicode Character Database |
-| `bench/run.sh` | Fetches and builds the rivals and prints the benchmark's table |
+| `zig build test` | Runs the tests. They check every language against the plain implementation of Liang's algorithm in `src/reference.zig`, check words whose TeX hyphenation is known, run the fuzz tests, and run the README example. |
+| `zig build test --fuzz` | Fuzzes the search, the table compiler and `Table.init` until stopped. |
+| `zig build test -Dtest-filter=<text>` | Runs only the tests whose name contains `<text>`. |
+| `zig build -Dlanguages=<tag>` | Installs `hyphenz-compile`, and the table of each named language as `share/hyphenz/<tag>.hyz`. |
+| `zig build hyphenate -- <tag> <word>...` | Prints each word with its breaks. The program embeds every language. |
+| `zig build unicode -- <UnicodeData.txt>` | Generates `src/compiler/case.zig` and `src/letters/bounds.zig` again from the Unicode Character Database. |
+| `bench/run.sh [runs]` | Runs the benchmark. See [docs/benchmarks.md](docs/benchmarks.md). |
 
-## The patterns and their licenses
+## How words are split
 
-The owner has not chosen a license for hyphenz.
+`Table.hyphenate` takes UTF-8 text. It splits the text into words by
+these rules.
 
-The patterns are those of TeX's hyph-utf8, unmodified, under `patterns/`, and `patterns/README.md` names the commit. Each language has its own license, which `patterns/tex/hyph-<tag>.tex` states in full. A program carries the patterns of the languages it embeds, compiled, and so follows their licenses. Where a line names several, the file offers a choice.
+- **A word is a run of letters.** A letter is any character in Unicode's
+  general categories L and M, letters and marks. Any other character ends
+  the word, such as a digit, a bracket, a comma or a space. Each run is
+  hyphenated on its own, and the minimum number of letters before and
+  after a break counts within the run. So you can pass text as it stands
+  between two spaces, such as `(hyphenation),`, without stripping
+  punctuation. TeX splits words the same way.
+- **Capitals break like their lowercase letters.** The table maps capitals
+  itself, by Unicode's simple lowercase mapping, so the word is never
+  copied. In Turkish, `I` maps to the dotless `ı`.
+- **Letters from outside the language stay in the word.** English
+  patterns have no `è`, so no pattern matches it in "ampère". It still
+  counts as a letter, and the word breaks as `am-père`. TeX, libhyphen and
+  mapped_hyph do the same.
+- **A hyphen ends a word in most languages.** Each part of `well-known` is
+  hyphenated on its own, and a break after the hyphen is for the line
+  breaker to decide. The patterns for Afrikaans, Belarusian, Kazakh,
+  Portuguese, Russian, Turkmen and Ukrainian contain `-` as a letter.
+  In those languages the patterns decide where such a word breaks, and a
+  break may fall next to the hyphen. If you draw a hyphen at each break,
+  skip it where the text already has one.
+- **An apostrophe is a letter where the patterns contain one.** This holds
+  for `'` and `’` in French, Italian, Greek, Afrikaans, Albanian,
+  Belarusian, Friulan, Occitan, Piedmontese and Ukrainian, where
+  `l'apostrophe` is one word. In other languages an apostrophe ends the
+  word, so `hyphenation's` breaks like `hyphenation`.
+- **A soft hyphen ends a word.** Like a digit or a space, it is not a
+  letter. In CSS, a word that contains a soft hyphen may break only at its
+  soft hyphens, so a caller that follows CSS does not pass such a word to
+  hyphenz.
+- **Invalid UTF-8 is not an error.** Invalid bytes count as non-letters.
+  So do characters outside the Basic Multilingual Plane, since no language
+  in the collection uses one. No input makes a search fail, and a word may
+  be any length.
+- **The patterns use Unicode's composed form, NFC.** A letter written in
+  decomposed form, as a base letter and a combining mark, counts as two
+  letters, and the patterns, which hold the composed letter, do not match
+  it. Normalize text to NFC first.
 
-The last two columns are the fewest letters TeX leaves before and after a break.
+## Options
+
+`Table.Options` has three fields. Together they are the three values of
+CSS's `hyphenate-limit-chars`.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `min_before` | the language's own, TeX's `\lefthyphenmin` | The minimum number of letters before a break. |
+| `min_after` | the language's own, TeX's `\righthyphenmin` | The minimum number of letters after a break. |
+| `min_letters` | 0 | The minimum number of letters a word needs to break at all. |
+
+The [table of languages](#languages) lists each language's own minimums.
+
+## Language tags
+
+`hyphenz.lookup` takes a BCP 47 tag, as HTML's `lang` attribute gives it,
+and finds a language as a browser does. It ignores case and accepts `_` in
+place of `-`. It tries the whole tag first. Then it removes the last part
+and tries again, until a tag matches. Before it removes a region, it also
+tries the tag without the region, so `de-AT-1901` finds `de-1901`. It
+returns null when the program embeds no matching language.
+
+Where TeX has several sets of patterns for a language, the plain tag means
+the current one: `en` is `en-us`, `de` and `de-CH` are `de-1996`, `el` is
+`el-monoton`, `no` is `nb`, and `sr` is `sr-cyrl`. When the program does
+not embed that one, the tag finds another that it does embed, so `en`
+finds `en-gb` in a program that embeds only British English. `src/root.zig`
+has the full list.
+
+## Performance
+
+`bench/run.sh` compares hyphenz with hypher 0.1.8, mapped_hyph 0.4.3 and
+libhyphen 2.8.9 on English, German and Russian words. In the run of
+2026-12-13, hyphenz took the least time and the fewest instructions per
+word on all six word lists. The other libraries took 1.7 to 4.8 times as
+long. hyphenz's tables for the three languages were also the smallest.
+
+hyphenz loses in two places:
+
+- `Table.init` checks a table loaded from a file before the first word,
+  which took 15 to 269 microseconds. mapped_hyph reads only the headers of
+  its file. An embedded table needs no check.
+- hypher's tables are smaller for 24 of its 48 languages, by 4 to 2,911
+  bytes. All of those but Bulgarian and Polish are under 5,000 bytes.
+  Over all 48, hyphenz's tables take 14 percent fewer bytes.
+
+[docs/benchmarks.md](docs/benchmarks.md) has the tables, the method and
+the reasons.
+
+## Unicode data
+
+Two files come from `UnicodeData.txt` of Unicode 17.0.0, generated by
+`tools/unicode.zig`:
+
+- `src/compiler/case.zig`, the lowercase mapping that the table compiler
+  uses.
+- `src/letters/bounds.zig`, which says which characters are letters. It is
+  the one table that every program carries, 1,620 bytes.
+
+Both files are in the repository, so building the library reads no
+Unicode data. `zig build unicode -- UnicodeData.txt` generates them again
+from a newer release. Each file records the SHA-256 of the file it came
+from.
+
+## Languages
+
+The patterns are TeX's hyph-utf8 files, unmodified, under `patterns/`.
+`patterns/README.md` names the commit they come from.
+
+Each language has its own license, which `patterns/tex/hyph-<tag>.tex`
+states in full. A program that embeds a language's patterns, even
+compiled, must follow that language's license. Where a row names several
+licenses, the file offers a choice.
+
+The last two columns are the minimum number of letters TeX leaves before
+and after a break.
 
 | Tag | Language | License | Before | After |
 |---|---|---|---|---|
@@ -242,7 +363,7 @@ The last two columns are the fewest letters TeX leaves before and after a break.
 | `tr` | Turkish | LPPL 1 or later | 2 | 2 |
 | `uk` | Ukrainian | MIT or LPPL | 2 | 2 |
 | `zh-latn-pinyin` | Mandarin Chinese, pinyin transliteration | MIT | 1 | 2 |
+## License
 
-## Unicode
-
-`src/compiler/case.zig`, which the table compiler reads to map capitals, and `src/letters/bounds.zig`, which says what a letter is, come from `UnicodeData.txt` of Unicode 17.0.0 by `tools/unicode.zig`. Both are in the repository, so the build of the library reads no Unicode data. `zig build unicode -- UnicodeData.txt` makes them again from the file of a newer Unicode, and each names the SHA-256 of the file it was made from. The second is the one table every program carries, 1,620 bytes.
+hyphenz is under the MIT license. See [LICENSE](LICENSE). The patterns
+keep their own licenses, listed in the [table of languages](#languages).
