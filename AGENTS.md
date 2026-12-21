@@ -25,7 +25,7 @@ The rivals are `hypher` and `mapped_hyph` in Rust and libhyphen in C. `bench/` f
 
 ## Zig master is the only Zig
 
-The project follows Zig master, as zui does. zui's `AGENTS.md` (https://github.com/gro-a-tog/zui/blob/master/AGENTS.md), under "Zig master is the only Zig", lists what remembered Zig gets wrong, and its `docs/research/zig-master.md` has the evidence. The installed std is the source of truth (`zig env` prints `std_dir`). Study it before every write to a Zig file, model your code on the std code that does the same kind of thing, and name that file when you explain a choice.
+The project follows Zig master, as zui does. zui's `AGENTS.md` (https://github.com/gro-a-tog/zui/blob/master/AGENTS.md), under "Zig master is the only Zig", lists what remembered Zig gets wrong. The installed std is the source of truth (`zig env` prints `std_dir`). Study it before every write to a Zig file, model your code on the std code that does the same kind of thing, and name that file when you explain a choice.
 
 ## Name things the way std does
 
@@ -45,4 +45,4 @@ A change is done when you have run it and seen it work: `zig build test`, `zig f
 
 ## Commits
 
-Write the subject in the imperative and the body as whole sentences in active voice, saying why. Leave out AI attribution lines. The hooks in `.githooks/` refuse a message that breaks the last rule, and a branch, a tag or a message that holds a private word of the clone, one that `git config hooks.privateword` lists. Git runs them once `core.hooksPath` points at `.githooks`. The branch is `master`. Never push.
+Write the subject in the imperative and the body as whole sentences in active voice, saying why. Leave out AI attribution lines. The branch is `master`. Never push.

@@ -5,3 +5,8 @@ zig-pkg/
 target/
 /bench/corpus/
 /bench/rivals/
+
+# Local notes and tools, kept out of the published repository.
+.audit/
+.claude/
+.githooks/
