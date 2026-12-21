@@ -1,22 +1,13 @@
-//! Every language whose patterns `patterns/` holds, which are those of the
-//! hyph-utf8 collection of TeX.
+//! Every language whose patterns `patterns/` holds: TeX's hyph-utf8
+//! collection. The build refuses a tag that has no line here.
 //!
-//! The build reads this table: a program names the languages it embeds by
-//! their tags, and a tag that has no line here is refused. To leave a
-//! language out of everything this library can build, delete its line.
-//!
-//! Each language has its own license, which `patterns/tex/hyph-<tag>.tex`
-//! states in full at its top. `license` here is a short name for it. Where
-//! it names several, the file offers them as a choice.
-//!
-//! `min_before` and `min_after` are the fewest letters TeX leaves before
-//! and after a break, `\lefthyphenmin` and `\righthyphenmin`, from the
-//! `hyphenmins` of the same file: those for typesetting, or where the file
-//! gives none, those the patterns were made with.
+//! `license` names the license that `patterns/tex/hyph-<tag>.tex` states at
+//! its top; several names are a choice. `min_before` and `min_after` are
+//! TeX's `\lefthyphenmin` and `\righthyphenmin` from the file's `hyphenmins`:
+//! those for typesetting, or else those the patterns were made with.
 
 pub const Language = struct {
-    /// The tag hyph-utf8 files the language under, which is a BCP 47 tag
-    /// in small letters.
+    /// The language's tag in hyph-utf8: a BCP 47 tag in lowercase.
     tag: []const u8,
     name: []const u8,
     license: []const u8,

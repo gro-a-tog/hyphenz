@@ -75,15 +75,14 @@ const aliases = [_]Alias{
 /// say; a longer one finds nothing.
 const tag_len_max = 64;
 
-/// Returns the language whose patterns hyphenate text in `language_tag`,
-/// which is a tag of BCP 47 in any case, such as `en-US`, `de-CH` or
-/// `sr-Latn-RS`, or null when this build embeds none for it.
+/// Returns the language whose patterns hyphenate text in `language_tag`, a
+/// BCP 47 tag in any case such as `en-US` or `sr-Latn-RS`, or null when this
+/// build embeds none for it.
 ///
-/// It looks the tag up as RFC 4647 does: the whole tag first, then the tag
-/// with its last part taken off, again and again. Before a region is taken
-/// off, the tag is tried without it, so that `de-AT-1901` finds `de-1901`.
-/// A tag that no patterns are filed under finds those a browser takes for
-/// it, as `en` finds American English and `no` finds Bokmål.
+/// Looks the tag up as RFC 4647 does, taking off the last part until one
+/// matches. Before a region is taken off, the tag is tried without it, so
+/// that `de-AT-1901` finds `de-1901`. A tag with no patterns of its own finds
+/// those a browser takes for it, as `en` finds American English.
 pub fn lookup(language_tag: []const u8) ?Language {
     if (language_tag.len == 0 or language_tag.len > tag_len_max) return null;
     var buffer: [tag_len_max]u8 = undefined;

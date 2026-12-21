@@ -1,14 +1,12 @@
 //! One language's hyphenation patterns, compiled.
 //!
-//! A table is constant bytes that are searched where they lie, in the binary
-//! or in a file the program maps. It holds the patterns and the exceptions
-//! of a language as one automaton whose states share their common tails,
-//! packed so that a step is one load and one comparison. `docs/format.md`
-//! describes the bytes.
+//! A table is constant bytes, searched in place in the binary or in a mapped
+//! file. It holds the patterns and exceptions as one automaton whose states
+//! share their common tails, packed so that a step is one load and one
+//! comparison. `docs/format.md` describes the bytes.
 //!
-//! Modelled on `std.unicode.Utf8View`, which also wraps bytes that are
-//! checked once, by `init`, at compile time by `initComptime`, or not at all
-//! by `initUnchecked`, and hands out an iterator over them.
+//! Modelled on `std.unicode.Utf8View`: the bytes are checked once by `init`,
+//! at compile time by `initComptime`, or not at all by `initUnchecked`.
 
 const std = @import("std");
 const assert = std.lang.assert;
@@ -49,8 +47,7 @@ max_pattern: u8,
 pub const Class = u16;
 
 /// The class of a letter that the language's patterns do not have. It
-/// stays a part of its word, and no pattern matches it, since no slot of a
-/// table is for it.
+/// stays part of its word, and no pattern matches it.
 pub const other: Class = 1;
 
 pub const SlotWidth = enum(u8) { two = 2, three = 3, four = 4 };
@@ -110,7 +107,8 @@ pub fn initUnchecked(bytes: []const u8) Table {
     return parse(bytes) catch unreachable;
 }
 
-/// For a table the build made, which the tests of this library check.
+/// Checks the header at compile time and trusts the rest, as for a table
+/// the build made.
 pub inline fn initComptime(comptime bytes: []const u8) Table {
     return comptime parse(bytes) catch @compileError("not a hyphenation table of this version");
 }
@@ -531,8 +529,7 @@ inline fn classOfScalar(table: *const Table, character: u32) Class {
     return classOfStranger(character);
 }
 
-/// The class of a character that no interval of the table covers. Kept out
-/// of line, since a word of the language never comes here.
+/// Kept out of line, since a word of the language never comes here.
 noinline fn classOfStranger(character: u32) Class {
     @branchHint(.cold);
     return if (isLetter(@intCast(character))) other else 0;

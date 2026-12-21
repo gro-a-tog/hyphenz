@@ -43,7 +43,6 @@ test "the words TeX is known for break as TeX breaks them" {
     try expectHyphenation(english, "hy-phen-ation", .{});
     try expectHyphenation(english, "con-cate-na-tion", .{});
     try expectHyphenation(english, "su-per-cal-ifrag-ilis-tic-ex-pi-ali-do-cious", .{});
-    // Liang's thesis is named after this one.
     try expectHyphenation(english, "com-puter", .{});
     try expectHyphenation(english, "al-go-rithm", .{});
     try expectHyphenation(english, "type-set-ting", .{});
@@ -66,8 +65,7 @@ test "an exception breaks as its dictionary says and nowhere else" {
     try expectHyphenation(english, "ref-or-ma-tion", .{});
     try expectHyphenation(english, "ret-ri-bu-tion", .{});
     try expectHyphenation(english, "ta-ble", .{});
-    // The patterns alone would give "pre-sent" and "ta-ble" a break more
-    // or fewer, and a longer word is no exception.
+    // An exception holds for the whole word only.
     try expectHyphenation(english, "pre-sen-ta-tion", .{});
     try expectHyphenation(english, "ta-bles", .{});
 }
@@ -105,7 +103,6 @@ test "the small letter of I is the dotless one in Turkish" {
     try expectHyphenation(turkish, "İS-TAN-BUL", .{});
     try testing.expectEqual(turkish.classOf('ı'), turkish.classOf('I'));
     try testing.expectEqual(turkish.classOf('i'), turkish.classOf('İ'));
-    // In another language the same capitals are the dotted letter.
     const english = hyphenz.table(.en_us);
     try testing.expectEqual(english.classOf('i'), english.classOf('I'));
     try expectHyphenation(english, "KIR-MIZI", .{});
@@ -113,27 +110,23 @@ test "the small letter of I is the dotless one in Turkish" {
 
 test "the fewest letters before and after a break are the language's own or the caller's" {
     const english = hyphenz.table(.en_us);
-    // TeX leaves two letters before a break in English and three after.
     try expectHyphenation(english, "ex-am-ple", .{});
     try expectHyphenation(english, "ex-am-ple", .{ .min_before = 2, .min_after = 3 });
     try expectHyphenation(english, "exam-ple", .{ .min_before = 3 });
     try expectHyphenation(english, "ex-ample", .{ .min_after = 5 });
     try expectHyphenation(english, "example", .{ .min_before = 5, .min_after = 4 });
     try expectHyphenation(english, "example", .{ .min_before = 200, .min_after = 200 });
-    // Zero counts as one: no break stands before the first letter or
-    // after the last.
+    // Zero counts as one.
     for ([_][]const u8{ "able", "idea", "area", "radio", "anemia" }) |word| {
         var with_zero = english.hyphenate(word, .{ .min_before = 0, .min_after = 0 });
         var with_one = english.hyphenate(word, .{ .min_before = 1, .min_after = 1 });
         while (with_one.next()) |offset| try testing.expectEqual(offset, with_zero.next());
         try testing.expectEqual(null, with_zero.next());
     }
-    // CSS's hyphenate-limit-chars gives the fewest letters of a word too.
     try expectHyphenation(english, "ex-am-ple", .{ .min_letters = 7 });
     try expectHyphenation(english, "example", .{ .min_letters = 8 });
 
-    // A run longer than one window is one word for these limits too: no
-    // later window of it is taken for a word of its own.
+    // A run longer than one window is still one word for these limits.
     const long = "hyphenation" ++ "hyphenation" ++ "hyphenation" ++ "hyphenation" ++ "hyphenation" ++
         "hyphenation" ++ "hyphenation" ++ "hyphenation" ++ "hyphenation";
     for ([_]Table.Options{
@@ -157,8 +150,6 @@ test "the fewest letters before and after a break are the language's own or the 
 
 test "what is no letter of the language ends a word" {
     const english = hyphenz.table(.en_us);
-    // Each run of letters breaks as a word of its own, with its own first
-    // and last letters.
     try expectHyphenation(english, "hy-phen-ation=ex-am-ple", .{});
     try expectHyphenation(english, "hy-phen-ation2ex-am-ple", .{});
     try expectHyphenation(english, "hy-phen-ation\u{ad}ex-am-ple", .{});
@@ -168,7 +159,6 @@ test "what is no letter of the language ends a word" {
     try expectHyphenation(english, "..hy-phen-ation..", .{});
     try expectHyphenation(english, "1234567890", .{});
     try expectHyphenation(english, "", .{});
-    // A letter of another script is no letter of English.
     try expectHyphenation(english, "перенос", .{});
     try expectHyphenation(english, "hy-phen-ationпереносex-am-ple", .{});
 
@@ -186,8 +176,8 @@ test "a letter of another alphabet stays in its word and matches no pattern" {
     try testing.expectEqual(Table.other, english.classOf('я'));
     try testing.expectEqual(0, english.classOf('7'));
     try testing.expectEqual(0, english.classOf(0xad));
-    // TeX breaks these so, and so do libhyphen and mapped_hyph. Were `è` the
-    // end of a word, "megal" would break as a word of its own.
+    // As TeX breaks them. Were `è` the end of a word, "megal" would break as
+    // a word of its own.
     try expectHyphenation(english, "am-père", .{});
     try expectHyphenation(english, "megalè", .{});
     try expectHyphenation(english, "me-gal7è", .{});
@@ -211,7 +201,7 @@ test "bytes that are no UTF-8 are no letters" {
     try expectHyphenation(english, "hy-phen-ation\xffex-am-ple", .{});
     try expectHyphenation(english, "hy-phen-ation\xc3", .{});
     try expectHyphenation(english, "\x80hy-phen-ation", .{});
-    // A letter spelled with more bytes than it takes is no letter.
+    // An overlong encoding is no letter.
     try expectHyphenation(english, "hy-phen\xc1\xa1tion", .{});
     try expectHyphenation(english, "hy-phen\xe0\x81\xa1tion", .{});
     try expectHyphenation(english, "ex-am-ple\xf0\x9f\x98\x80ex-am-ple", .{});
@@ -237,8 +227,7 @@ test "a word of a megabyte" {
         .min_after = source.min_after,
     });
     var wanted: std.ArrayList(usize) = .empty;
-    // The plain implementation looks up every part of a word, so it gets
-    // the first thousand letters, which is sixteen windows.
+    // The reference is slow, so it gets the first thousand letters.
     const head = 1000;
     try reference.hyphenate(arena, word[0..head], .{}, &wanted);
 
@@ -256,7 +245,6 @@ test "a word of a megabyte" {
     // Each "hyphenation" breaks at least once.
     try testing.expect(count > word.len / unit.len);
 
-    // A megabyte that holds no letter has no break.
     @memset(word, '7');
     breaks = english.hyphenate(word, .{});
     try testing.expectEqual(null, breaks.next());
@@ -527,8 +515,6 @@ fn fuzzWord(_: void, smith: *testing.Smith) !void {
     var last: usize = 0;
     var count: usize = 0;
     while (breaks.next()) |offset| {
-        // A break stands inside the word, after the break before it, and
-        // before a byte that starts a character.
         try testing.expect(offset > last and offset < word.len);
         try testing.expect(word[offset] & 0xc0 != 0x80);
         last = offset;
@@ -541,8 +527,8 @@ fn fuzzWord(_: void, smith: *testing.Smith) !void {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    // The smallest languages, since the plain implementation reads the
-    // whole of a language's patterns before its first word.
+    // The smallest languages, since the reference reads all of a
+    // language's patterns before its first word.
     const small = [_][]const u8{ "eu", "fi", "la", "it", "tr", "hi", "el-monoton" };
     const source = sourceOf(small[smith.index(small.len)]);
     const reference: Reference = try .init(arena, compilerSource(source));

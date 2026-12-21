@@ -26,8 +26,7 @@ pub fn build(b: *std.Build) void {
     });
     ours.root_module.addImport("hyphenz", hyphenz.module("hyphenz"));
     b.installArtifact(ours);
-    // The tables as files too, for the time a program takes to check one
-    // that it maps.
+    // The tables as files too, for the `load` mode.
     for (languages) |tag| {
         const name = b.fmt("{s}.hyz", .{tag});
         b.getInstallStep().dependOn(&b.addInstallFile(hyphenz.namedLazyPath(name), b.fmt("share/hyphenz/{s}", .{name})).step);

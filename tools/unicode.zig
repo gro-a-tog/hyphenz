@@ -1,20 +1,14 @@
-//! hyphenz-unicode, the program that makes the two tables hyphenz takes
-//! from the Unicode Character Database: `src/compiler/case.zig`, which the
-//! table compiler reads to give a capital the class of its small letter,
-//! and `src/letters/bounds.zig`, which says what a letter is.
+//! hyphenz-unicode makes the two tables hyphenz takes from the Unicode
+//! Character Database: `src/compiler/case.zig`, which gives a capital the
+//! class of its small letter, and `src/letters/bounds.zig`, which says what a
+//! letter is. The library's build never runs it.
 //!
 //!     zig build unicode -- <UnicodeData.txt>
 //!
-//! runs it and puts both files where they belong. The build of the library
-//! never runs it: the two files are in the repository, and they change
-//! when Unicode does. UnicodeData.txt is
-//! https://www.unicode.org/Public/<version>/ucd/UnicodeData.txt. The step
-//! runs
+//! runs it and writes both files over the committed ones. UnicodeData.txt is
+//! https://www.unicode.org/Public/<version>/ucd/UnicodeData.txt.
 //!
-//!     hyphenz-unicode --case <file> --letters <file> <UnicodeData.txt>
-//!
-//! The reading follows `Iterator` of std/tar.zig, whose `next` gives the
-//! next entry, null at the end, and an error for bytes that are no entry.
+//! `Iterator` is modelled on `std.tar.Iterator`.
 
 const std = @import("std");
 const Io = std.Io;
@@ -28,9 +22,8 @@ const usage =
 /// is the order of their numbers.
 pub const Iterator = struct {
     lines: std.mem.SplitIterator(u8, .scalar),
-    /// The number of the line read last, counted from one, which is the
-    /// line an error of `next` speaks of. An empty line is read past and
-    /// is never that line.
+    /// The number of the line read last, counted from one, which an error
+    /// of `next` refers to. Empty lines are skipped.
     line: usize = 0,
     /// How many lines were read or read past.
     passed: usize = 0,

@@ -1,12 +1,9 @@
 //! Turns a language's patterns and exceptions, as the hyph-utf8 collection
 //! of TeX keeps them, into the bytes of a `Table`.
 //!
-//! The build runs this for each language a program asks for, so that a
-//! running program finds its tables ready. `docs/format.md` says what the
-//! bytes are and why.
-//!
-//! Modelled on `std.zig.Ast.parse`, which also takes an allocator and a
-//! source text and returns what it made of it, owned by the caller.
+//! The build runs this for each language a program embeds. `docs/format.md`
+//! describes the bytes. Modelled on `std.zig.Ast.parse`, which also takes an
+//! allocator and a source and returns a result the caller owns.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -225,9 +222,8 @@ const Alphabet = struct {
     /// How often each letter stands in the patterns.
     counts: []const u32,
     /// The class of each letter. The letter the patterns use most has the
-    /// lowest: the states of the automaton then have their edges near their
-    /// bases, and fit into each other's gaps where an alphabet in the order
-    /// of its characters leaves stripes that nothing fills.
+    /// lowest, so that states keep their edges near their bases and pack
+    /// into each other's gaps.
     classes: []const Class,
 
     const first_class = Table.other + 1;
@@ -442,15 +438,13 @@ const Packing = struct {
 
         var used: std.ArrayList(bool) = .empty;
         var is_base: std.ArrayList(bool) = .empty;
-        // For each slot, a free slot at or after it, or a slot nearer to
-        // one: the array fills up from its start, and a search that went
-        // over the full part slot by slot would take the square of its
-        // length.
+        // For each slot, a free slot at or after it, or one nearer to it.
+        // The array fills from its start, and a walk over the full part
+        // would take time quadratic in its length.
         var next_free: std.ArrayList(u32) = .empty;
-        // The root goes last and gets the highest base. A lookup from a
-        // base may read a whole alphabet past it, the root has an edge for
-        // nearly every class, and so the array ends where the root does,
-        // with no slots after it that only a failed lookup would read.
+        // The root goes last, at the highest base. It has an edge for
+        // nearly every class, so the array ends where the root does, with no
+        // slots after it that only a failed lookup would read.
         std.mem.swap(u32, &order[std.mem.findScalar(u32, order, automaton.root).?], &order[order.len - 1]);
         var base_max: usize = 0;
         for (order) |state_index| {
@@ -563,10 +557,9 @@ const Mapping = struct {
     const Interval = struct { first: u32, len: u16, offset: u16, weight: u64 };
     const Entry = struct { character: Letter, class: Class, weight: u32 };
 
-    /// Two characters this near go into one interval, which also holds the
-    /// characters between them, each as no letter or as a letter of another
-    /// alphabet. An interval costs eight bytes and a comparison for each
-    /// character that comes before it.
+    /// Two characters this near share one interval, which also holds the
+    /// characters between them. An interval costs eight bytes and a
+    /// comparison for each character that comes before it.
     const gap_max = 16;
 
     fn init(arena: Allocator, alphabet: *const Alphabet, has_dotless_i: bool) Error!Mapping {

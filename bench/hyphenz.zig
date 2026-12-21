@@ -1,20 +1,16 @@
-//! The benchmark's program for hyphenz. Each rival has one that takes the
-//! same arguments and does the same work, so `run.sh` drives all four
-//! alike.
+//! The benchmark's program for hyphenz. Each rival has one with the same
+//! arguments, so `run.sh` drives all four alike.
 //!
 //!     bench-hyphenz <language> <words> run <rounds>
 //!     bench-hyphenz <language> <words> setup
 //!     bench-hyphenz <language> <words> print
 //!     bench-hyphenz <language> <table> load <times>
 //!
-//! `run` counts the breaks of every word of the file, a word on each line,
-//! `rounds` times over, and prints the nanoseconds one word took by its own
-//! clock and the breaks of one round. `setup` does all but the counting, so
-//! that the instructions of `run` less those of `setup` are the counting's.
-//! `print` writes each word with its breaks, which `run.sh` compares with
-//! what the rivals write. `load` checks a table read from a file, which is
-//! all a program does before its first word when it ships its languages
-//! beside itself; one that embeds them does nothing at all.
+//! `run` counts the breaks of each word of the file, one word a line,
+//! `rounds` times over, and prints the nanoseconds a word took and the breaks
+//! of one round. `setup` does all but the counting, so its instructions can be
+//! subtracted from `run`'s. `print` writes each word with its breaks. `load`
+//! prints the median nanoseconds of `Table.init` on a table file.
 
 const std = @import("std");
 

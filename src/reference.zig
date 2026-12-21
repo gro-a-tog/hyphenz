@@ -1,15 +1,10 @@
-//! Liang's algorithm as his thesis states it, for the tests: every part of
-//! a word is looked up among the patterns, each place takes the highest
-//! level any of them gives it, and the word may break where that level is
-//! odd. A word in the exception dictionary breaks as the dictionary says
-//! and the patterns are not asked.
+//! Liang's algorithm as his thesis states it, for the tests: each place in a
+//! word takes the highest level any matching pattern gives it, and the word
+//! may break where that level is odd. A word in the exception dictionary
+//! breaks as the dictionary says.
 //!
-//! It shares no code with `Table` and none with the compiler but the table
-//! of capitals and the test for a letter, and it is slow: it allocates, and
-//! it looks up every part of every word.
-//!
-//! Modelled on `std.hash_map`, whose `String` maps hold the two
-//! dictionaries, and on `std.zig.Ast.parse` for how it takes its source.
+//! It shares no code with `Table`, and none with the compiler but the case
+//! table and `isLetter`. It allocates and is slow.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

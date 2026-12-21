@@ -11,9 +11,7 @@ pub fn build(b: *std.Build) void {
         "The languages to embed, by their tags in languages.zig, or `all`",
     ) orelse &.{};
 
-    // The program that turns patterns into a table runs while the build
-    // does, on the machine that builds. It checks what it reads, and it
-    // runs once for a language, so it is built safe.
+    // Runs on the host once a language, so it is built safe.
     const compile = b.addExecutable(.{
         .name = "hyphenz-compile",
         .root_module = b.createModule(.{
@@ -24,8 +22,6 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(compile);
 
-    // The library with the languages it was asked for, as a project that
-    // depends on hyphenz imports it.
     const chosen = choose(b, wanted);
     const hyphenz = b.addModule("hyphenz", .{
         .root_source_file = b.path("src/root.zig"),
@@ -34,10 +30,8 @@ pub fn build(b: *std.Build) void {
     });
     hyphenz.addImport("tables", addTables(b, compile, chosen));
 
-    // The tables as files, for a program that ships its languages beside
-    // itself and reads them with `Table.init`.
-    // A project that depends on hyphenz gets them by name, as
-    // `dependency.namedLazyPath("en-us.hyz")`.
+    // The tables as files, for a program that reads them with `Table.init`.
+    // A dependent gets one as `dependency.namedLazyPath("en-us.hyz")`.
     for (chosen) |language| {
         const name = b.fmt("{s}.hyz", .{language.tag});
         const file = addTable(b, compile, language);
@@ -45,8 +39,8 @@ pub fn build(b: *std.Build) void {
         b.getInstallStep().dependOn(&b.addInstallFile(file, b.fmt("share/hyphenz/{s}", .{name})).step);
     }
 
-    // The tests hold every language, and the text of its patterns for the
-    // plain implementation that the fast one is checked against.
+    // The tests hold every language, and its patterns as text for
+    // `src/reference.zig`.
     const tests_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -61,7 +55,6 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run the tests");
     test_step.dependOn(&run_tests.step);
 
-    // A program to try a word with, which holds every language.
     const hyphenate = b.addExecutable(.{
         .name = "hyphenate",
         .root_module = b.createModule(.{
@@ -81,8 +74,7 @@ pub fn build(b: *std.Build) void {
     run_hyphenate.addPassthruArgs();
     b.step("hyphenate", "Print words with their breaks: -- <language tag> <word>...").dependOn(&run_hyphenate.step);
 
-    // The README's example, compiled against the library as a program that
-    // depends on it sees it, and a check that the README shows that file.
+    // The README's example, and a check that the README shows it.
     const example_module = b.createModule(.{
         .root_source_file = b.path("examples/readme.zig"),
         .target = target,
@@ -105,10 +97,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_readme.step);
     test_step.dependOn(&run_example.step);
 
-    // The program that makes the two tables of Unicode's data, which are
-    // in the repository. It runs when someone asks for it with the file of
-    // a new Unicode, never while the library is built, and the step then
-    // puts what it wrote over the two files.
+    // Runs only on request, never in a build of the library, and writes over
+    // the committed tables.
     const unicode_module = b.createModule(.{
         .root_source_file = b.path("tools/unicode.zig"),
         .target = b.graph.host,
@@ -147,8 +137,8 @@ fn choose(b: *std.Build, wanted: []const []const u8) []const languages.Language 
     return chosen.items;
 }
 
-/// Returns the table of a language, which the compiler writes when the
-/// build runs.
+/// Returns the table of a language, which `hyphenz-compile` writes during
+/// the build.
 fn addTable(b: *std.Build, compile: *std.Build.Step.Compile, language: languages.Language) std.Build.LazyPath {
     const run = b.addRunArtifact(compile);
     run.addArgs(&.{
@@ -232,7 +222,7 @@ fn addSources(b: *std.Build) *std.Build.Module {
 }
 
 /// Returns the name of a language's field in `Language`: its tag with `_`
-/// for `-`, as std names the fields of an enum.
+/// for `-`.
 fn fieldName(b: *std.Build, tag: []const u8) []const u8 {
     const name = b.allocator.dupe(u8, tag) catch @panic("OOM");
     std.mem.replaceScalar(u8, name, '-', '_');

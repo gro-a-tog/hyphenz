@@ -1,20 +1,14 @@
-//! Which characters a word is made of, in any script.
-//!
-//! A table knows the letters of its own language. A word may hold others,
-//! such as the `è` of "ampère" in English, and such a letter stays a part of
-//! its word though no pattern has it, as it does for TeX. A character that
-//! is no letter, such as a digit or a dash, ends the word.
-//!
-//! Modelled on `std.ascii.isAlphabetic`, which answers the same for ASCII.
+//! Which characters a word is made of, in any script. A letter that the
+//! language's patterns lack, such as the `è` of "ampère" in English, stays
+//! part of its word, as it does for TeX. Any other character ends the word.
 
 const std = @import("std");
 
 const bounds = @import("letters/bounds.zig").bounds;
 
-/// Returns whether a character is a letter or a mark that joins one, which
-/// is a general category of Unicode that starts with L or M. No character
-/// outside the Basic Multilingual Plane counts, since no language of the
-/// collection has a letter there.
+/// Returns whether a character is a letter or a mark: a Unicode general
+/// category that starts with L or M. No character outside the Basic
+/// Multilingual Plane counts, since no language of the collection has one.
 pub fn isLetter(character: u21) bool {
     if (character < 0x80) return std.ascii.isAlphabetic(@intCast(character));
     const in_plane = std.math.cast(u16, character) orelse return false;
