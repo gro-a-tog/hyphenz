@@ -31,6 +31,10 @@ The project follows Zig master, as zui does. `/home/wizard/projects/zig/zui/AGEN
 
 Namespaces group (`hyphenz.Table.Iterator`), and a prefix on a name is a defect. Functions are camelCase and verb-first, booleans read `isX` or `hasX`, values are snake_case and types TitleCase.
 
+## Comments
+
+Comments follow std's. A doc comment states the contract in one to three lines: what the declaration does or returns, who owns memory, what its errors mean. An inline comment says why when the code cannot: a specification section, a constraint of a platform or library, an invariant. History, dates, incidents and the paths of notes outside the code belong in commit messages, since a reader of the code cannot use them.
+
 ## Licenses
 
 The owner has not chosen a license for the library. Each pattern file carries its own, and `languages.zig` names it. A program ships the patterns of the languages it embeds, so it follows their licenses, and the README's table says which those are.
