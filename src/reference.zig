@@ -1,10 +1,8 @@
 //! Liang's algorithm as his thesis states it, for the tests: each place in a
 //! word takes the highest level any matching pattern gives it, and the word
 //! may break where that level is odd. A word in the exception dictionary
-//! breaks as the dictionary says.
-//!
-//! It shares no code with `Table`, and none with the compiler but the case
-//! table and `isLetter`. It allocates and is slow.
+//! breaks as the dictionary says. It shares no code with `Table`, and none
+//! with the compiler but the case table and `isLetter`.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

@@ -1,14 +1,7 @@
 //! hyphenz says where a word may break at the end of a line, by Liang's
-//! patterns as TeX uses them.
-//!
-//!     const table = hyphenz.table(.en_us);
-//!     var breaks = table.hyphenate("hyphenation", .{});
-//!     while (breaks.next()) |offset| { ... } // 2, 6: hy-phen-ation
-//!
-//! A program names the languages it embeds when it builds, and `Language`
-//! has those and no other, so a language that is not there fails to
-//! compile. `lookup` finds one from a tag such as CSS's `lang` gives.
-//! A table can also be read from bytes at run time, with `Table.init`.
+//! patterns as TeX uses them. `Language` holds the languages the build
+//! embeds, so any other fails to compile. `lookup` finds one from a tag such
+//! as `lang="de-CH"` gives, and `Table.init` reads a table at run time.
 
 const std = @import("std");
 

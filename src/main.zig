@@ -1,12 +1,8 @@
-//! hyphenz-compile, the program the build runs for each language: it reads
-//! a file of patterns, and one of exceptions where the language has one,
-//! and writes the table that `hyphenz.Table` searches.
+//! hyphenz-compile writes the table of a file of patterns and, where the
+//! language has one, of exceptions. The build runs it for each language.
 //!
 //!     hyphenz-compile [--exceptions <file>] [--dotless-i]
 //!         --min-before <n> --min-after <n> <patterns> <table>
-//!
-//! A project that has patterns of its own runs it the same way, as the
-//! artifact `hyphenz-compile` of this package.
 
 const std = @import("std");
 

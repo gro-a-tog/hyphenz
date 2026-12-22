@@ -1,10 +1,6 @@
-//! One language's hyphenation patterns, compiled.
-//!
-//! A table is constant bytes, searched in place in the binary or in a mapped
-//! file. It holds the patterns and exceptions as one automaton whose states
-//! share their common tails, packed so that a step is one load and one
-//! comparison. `docs/format.md` describes the bytes.
-//!
+//! One language's hyphenation patterns, compiled: constant bytes searched in
+//! place, in the binary or a mapped file, as one automaton packed so that a
+//! step is one load and one comparison. `docs/format.md` describes the bytes.
 //! Modelled on `std.unicode.Utf8View`: the bytes are checked once by `init`,
 //! at compile time by `initComptime`, or not at all by `initUnchecked`.
 

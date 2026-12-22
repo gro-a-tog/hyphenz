@@ -1,9 +1,7 @@
-//! Turns a language's patterns and exceptions, as the hyph-utf8 collection
-//! of TeX keeps them, into the bytes of a `Table`.
-//!
-//! The build runs this for each language a program embeds. `docs/format.md`
-//! describes the bytes. Modelled on `std.zig.Ast.parse`, which also takes an
-//! allocator and a source and returns a result the caller owns.
+//! Turns a language's patterns and exceptions, as TeX's hyph-utf8 collection
+//! keeps them, into the bytes of a `Table`, which `docs/format.md` describes.
+//! The build runs it for each language a program embeds. Modelled on
+//! `std.zig.Ast.parse`, which also returns a result the caller owns.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

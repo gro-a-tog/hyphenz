@@ -1,10 +1,8 @@
 //! Every language whose patterns `patterns/` holds: TeX's hyph-utf8
-//! collection. The build refuses a tag that has no line here.
-//!
-//! `license` names the license that `patterns/tex/hyph-<tag>.tex` states at
-//! its top; several names are a choice. `min_before` and `min_after` are
-//! TeX's `\lefthyphenmin` and `\righthyphenmin` from the file's `hyphenmins`:
-//! those for typesetting, or else those the patterns were made with.
+//! collection. The build refuses a tag that has no line here. `license` names
+//! the license at the top of `patterns/tex/hyph-<tag>.tex`, and `min_before`
+//! and `min_after` are TeX's `\lefthyphenmin` and `\righthyphenmin` from that
+//! file's `hyphenmins`.
 
 pub const Language = struct {
     /// The language's tag in hyph-utf8: a BCP 47 tag in lowercase.

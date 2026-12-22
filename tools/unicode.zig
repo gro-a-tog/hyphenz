@@ -1,14 +1,8 @@
-//! hyphenz-unicode makes the two tables hyphenz takes from the Unicode
-//! Character Database: `src/compiler/case.zig`, which gives a capital the
-//! class of its small letter, and `src/letters/bounds.zig`, which says what a
-//! letter is. The library's build never runs it.
+//! hyphenz-unicode makes `src/compiler/case.zig` and `src/letters/bounds.zig`
+//! from https://www.unicode.org/Public/<version>/ucd/UnicodeData.txt. The
+//! library's build never runs it. `Iterator` follows `std.tar.Iterator`.
 //!
 //!     zig build unicode -- <UnicodeData.txt>
-//!
-//! runs it and writes both files over the committed ones. UnicodeData.txt is
-//! https://www.unicode.org/Public/<version>/ucd/UnicodeData.txt.
-//!
-//! `Iterator` is modelled on `std.tar.Iterator`.
 
 const std = @import("std");
 const Io = std.Io;
