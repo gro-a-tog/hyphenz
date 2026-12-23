@@ -5,7 +5,7 @@
 //! at compile time by `initComptime`, or not at all by `initUnchecked`.
 
 const std = @import("std");
-const assert = std.lang.assert;
+const assert = std.safety.assert;
 
 const isLetter = @import("letters.zig").isLetter;
 
